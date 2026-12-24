@@ -52,6 +52,13 @@ Evidencia CI reproducible más reciente:
   SHA-256 del ZIP: `ca7397e94f1ef9002e027aad18094fc4d3e8b6a251e033ec9713b4d738622994`.
 - APK `app/build/outputs/apk/debug/app-debug.apk`, 53 835 328 bytes;
   SHA-256: `fb3a1e033998ac31632affe1780b2e42d5fa7b1a89dc08f7750f3d8f909b41ff`.
+- El run final documental
+  [`51674933184`](https://github.com/pattoor/bitacora-plus/actions/runs/51674933184)
+  también terminó correctamente. Su APK se publicó como pre-release debug:
+  [`debug-v0.3.0-ci-1`](https://github.com/pattoor/bitacora-plus/releases/tag/debug-v0.3.0-ci-1).
+- Descarga directa:
+  [`app-debug.apk`](https://github.com/pattoor/bitacora-plus/releases/download/debug-v0.3.0-ci-1/app-debug.apk);
+  SHA-256: `fb1774c197d124e15e38f58f829da82f8845686d63f0a7dc9514ebc0029195e2`.
 
 ## Limitaciones conocidas
 
@@ -62,6 +69,9 @@ Evidencia CI reproducible más reciente:
   ocultado con un baseline.
 - El runner informó que no pudo strippear `libdatastore_shared_counter.so`,
   `libjnidispatch.so` y `libvosk.so`; se empaquetaron sin strip.
+- Los artifacts de GitHub Actions se descargan como ZIP por diseño; la descarga
+  directa se ofrece mediante la pre-release debug y el workflow manual
+  `.github/workflows/debug-release.yml`.
 - No existen todavía tests instrumentados ejecutados en hardware ni evidencia
   de migración Room/backup-restore en un dispositivo.
 - No se permite declarar v0.3.0 completado sin los gates descritos.

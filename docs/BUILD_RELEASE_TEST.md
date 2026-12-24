@@ -64,6 +64,20 @@ El lint mantiene 64 advertencias no bloqueantes y el runner empaquetó sin
 strip las bibliotecas nativas de DataStore/JNA/Vosk. Esta evidencia no sustituye
 el checklist físico ni valida una release firmada.
 
+## Descarga directa del APK debug
+
+GitHub Actions descarga sus artifacts como ZIP por diseño. Para entregar un
+APK directamente se usa el workflow manual
+`.github/workflows/debug-release.yml`, limitado a `dev`, que publica una
+pre-release y adjunta `app-debug.apk` junto con su checksum. La pre-release
+actual es [`debug-v0.3.0-ci-1`](https://github.com/pattoor/bitacora-plus/releases/tag/debug-v0.3.0-ci-1);
+el APK se descarga directamente desde
+[esta URL](https://github.com/pattoor/bitacora-plus/releases/download/debug-v0.3.0-ci-1/app-debug.apk)
+y tiene SHA-256
+`fb1774c197d124e15e38f58f829da82f8845686d63f0a7dc9514ebc0029195e2`.
+La pre-release es debug, no está firmada con el keystore de producción y no
+sustituye la validación física.
+
 ## Checklist físico pendiente
 
 - Android 10+; Motorola E22 y Redmi Note 11.
