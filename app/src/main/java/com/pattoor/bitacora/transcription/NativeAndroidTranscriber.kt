@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import androidx.annotation.RequiresApi
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
@@ -66,6 +67,11 @@ class NativeAndroidTranscriber(
         if (!audioFile.isFile || audioFile.length() == 0L) {
             return@withLock Result.failure(IllegalArgumentException("Audio file is missing or empty"))
         }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return@withLock Result.failure(
+                IllegalStateException("Existing audio input requires API 33+"),
+            )
+        }
 
         withContext(Dispatchers.Main.immediate) {
             runCatching {
@@ -80,6 +86,7 @@ class NativeAndroidTranscriber(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private suspend fun transcribeOnMain(
         audioFile: File,
         languageTag: String,
