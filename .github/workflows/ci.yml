@@ -61,7 +61,11 @@ jobs:
       - name: Quality gates (tests, lint y APK debug)
         run: |
           chmod +x ./gradlew ./scripts/ci.sh
-          ./scripts/ci.sh
+          mkdir -p reports-ci
+          set +e
+          ./scripts/ci.sh 2>&1 | tee reports-ci/ci.log
+          status=${PIPESTATUS[0]}
+          exit "$status"
 
       - name: Subir reportes de test/lint
         if: always()
