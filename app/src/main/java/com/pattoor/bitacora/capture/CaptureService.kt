@@ -251,7 +251,7 @@ class CaptureService : Service() {
         session.machine = session.machine.handle(CaptureEvent.TrackStarted(type, now)).machine
         val file = File(cacheDir, "capture-${session.recordId}-audio.wav.part")
         session.audioFile = file
-        val recorder: AudioRecorder = PcmWavAudioRecorder(file)
+        val recorder: AudioRecorder = PcmWavAudioRecorder(applicationContext, file)
         session.audioRecorder = recorder
         val started = recorder.start()
         if (started.isFailure) {

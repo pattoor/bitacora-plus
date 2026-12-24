@@ -1,5 +1,8 @@
 package com.pattoor.bitacora.audio
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.media.MediaRecorder
 import android.os.SystemClock
 import java.io.File
@@ -24,6 +27,7 @@ interface AudioRecorder {
  * audio playback/internal-audio source.
  */
 class MediaRecorderAudioRecorder(
+    private val context: Context,
     private val outputFile: File,
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
 ) : AudioRecorder {
@@ -33,6 +37,13 @@ class MediaRecorderAudioRecorder(
     override suspend fun start(): Result<Unit> = withContext(Dispatchers.IO) {
         if (recorder != null) {
             return@withContext Result.failure(IllegalStateException("Recorder already started"))
+        }
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return@withContext Result.failure(
+                SecurityException("RECORD_AUDIO permission is not granted"),
+            )
         }
         try {
             outputFile.parentFile?.mkdirs()
