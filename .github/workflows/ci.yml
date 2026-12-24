@@ -45,7 +45,7 @@ jobs:
         with:
           cmdline-tools-version: "11076708"
           packages: ""
-          accept-android-sdk-licenses: "yes"
+          accept-android-sdk-licenses: "true"
 
       - name: Instalar SDK Android fijado
         run: |
