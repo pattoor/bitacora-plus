@@ -1,0 +1,65 @@
+# Bitácora Multimedia — servicios reproducibles según docs/BUILD_RELEASE_TEST.md
+#
+# Uso:
+#   docker compose run --rm android-build
+#   docker compose run --rm android-test
+#   docker compose run --rm android-ci
+#   docker compose run --rm android-release
+#
+# Los volúmenes nombrados evitan re-descargas/re-compilaciones entre ejecuciones:
+#   gradle-cache       -> GRADLE_USER_HOME (distribución Gradle + dependencias)
+#   android-sdk-cache  -> SDK Android instalado en el primer arranque
+#   build-cache        -> salidas de compilación de app/
+#
+# Ningún secreto va embebido: android-release recibe KEYSTORE_* del entorno
+# (.env local o secretos del runner). KEYSTORE_PATH apunta a un fichero dentro
+# del proyecto (o de un montaje) que el keystore persistente externo provee.
+
+name: bitacora-plus
+
+x-android-common: &android-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  environment:
+    ANDROID_HOME: /opt/android-sdk
+    ANDROID_SDK_ROOT: /opt/android-sdk
+    GRADLE_USER_HOME: /opt/gradle
+    ANDROID_BUILD_TOOLS: "35.0.0"
+    ANDROID_PLATFORM: "android-35"
+    # Passthrough opcional para android-release; sin valores por defecto.
+    KEYSTORE_PATH: ${KEYSTORE_PATH:-}
+    KEYSTORE_PASSWORD: ${KEYSTORE_PASSWORD:-}
+    KEY_ALIAS: ${KEY_ALIAS:-}
+    KEY_PASSWORD: ${KEY_PASSWORD:-}
+    # Evita el demonio de Gradle en contenedores efímeros.
+    GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+  volumes:
+    - gradle-cache:/opt/gradle
+    - android-sdk-cache:/opt/android-sdk
+    - build-cache:/work/app/build
+    - .:/work:cached
+  working_dir: /work
+  tty: true
+
+services:
+  android-build:
+    <<: *android-common
+    command: ["bash", "scripts/build.sh"]
+
+  android-test:
+    <<: *android-common
+    command: ["bash", "scripts/test.sh"]
+
+  android-ci:
+    <<: *android-common
+    command: ["bash", "scripts/ci.sh"]
+
+  android-release:
+    <<: *android-common
+    command: ["bash", "scripts/release.sh"]
+
+volumes:
+  gradle-cache:
+  android-sdk-cache:
+  build-cache:

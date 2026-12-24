@@ -1,0 +1,62 @@
+name: CI
+
+# CI reproducible basada en los comandos de docs/BUILD_RELEASE_TEST.md.
+# No publica, no hace push ni tags.
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE_DOCKER_CLI_BUILD: "1"
+  DOCKER_BUILDKIT: "1"
+
+jobs:
+  ci:
+    name: docker compose android-ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Comprobar inicialización del proyecto Android
+        id: init
+        run: |
+          if [ -f settings.gradle.kts ] || [ -f settings.gradle ]; then
+            echo "initialized=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "initialized=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::M0: proyecto Android no inicializado todavía; se ejecuta sólo smoke test de la toolchain."
+          fi
+
+      - name: Construir imagen de build reproducible
+        run: docker compose build android-build
+
+      - name: Smoke test de toolchain (JDK 17 + Gradle 8.9 + SDK 35)
+        if: steps.init.outputs.initialized == 'false'
+        run: docker compose run --rm android-build ./gradlew --version
+
+      - name: Quality gates (testDebugUnitTest, lintDebug, assembleDebug)
+        if: steps.init.outputs.initialized == 'true'
+        run: docker compose run --rm android-ci
+
+      - name: Subir reportes de test/lint
+        if: always() && steps.init.outputs.initialized == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            reports-ci/
+            dist/
+          if-no-files-found: ignore
+          retention-days: 14

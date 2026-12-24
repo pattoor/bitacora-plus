@@ -9,6 +9,7 @@ captures/
 dist/
 coverage/
 reports/
+reports-ci/
 keystore/
 *.jks
 *.keystore

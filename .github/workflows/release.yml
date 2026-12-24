@@ -1,0 +1,84 @@
+name: Release
+
+# Release reproducible según docs/BUILD_RELEASE_TEST.md.
+# Sólo se ejecuta manualmente (workflow_dispatch). Este workflow NO publica:
+# produce APK firmado + SHA-256 + manifest + changelog + reportes como
+# artefactos. Adjuntarlos a un GitHub Release requiere autorización explícita
+# del propietario (AGENTS.md) y se hace como paso posterior y manual.
+
+on:
+  workflow_dispatch
+
+permissions:
+  contents: read
+
+env:
+  COMPOSE_DOCKER_CLI_BUILD: "1"
+  DOCKER_BUILDKIT: "1"
+
+jobs:
+  release:
+    name: docker compose android-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Comprobar inicialización del proyecto Android
+        id: init
+        run: |
+          if [ -f settings.gradle.kts ] || [ -f settings.gradle ]; then
+            echo "initialized=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "initialized=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Construir imagen de release reproducible
+        run: docker compose build android-release
+
+      - name: Guardar release vacía (M0 sin proyecto Android)
+        if: steps.init.outputs.initialized == 'false'
+        run: |
+          echo "::error::M0: proyecto Android no inicializado; no se puede producir una release."
+          exit 2
+
+      - name: Restaurar keystore persistente desde secreto (sin imprimir)
+        if: steps.init.outputs.initialized == 'true'
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "::error::Falta el secreto RELEASE_KEYSTORE_BASE64."
+            exit 2
+          fi
+          mkdir -p keystore
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 -d > keystore/release.keystore
+          chmod 600 keystore/release.keystore
+
+      - name: Compilar y firmar la release
+        if: steps.init.outputs.initialized == 'true'
+        env:
+          KEYSTORE_PATH: keystore/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Faltan secretos KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD."
+            exit 2
+          fi
+          docker compose run --rm android-release
+
+      - name: Limpiar material de firma
+        if: always() && steps.init.outputs.initialized == 'true'
+        run: rm -f keystore/release.keystore
+
+      - name: Subir artefactos de release (APK, checksum, manifest, changelog, reportes)
+        if: always() && steps.init.outputs.initialized == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
