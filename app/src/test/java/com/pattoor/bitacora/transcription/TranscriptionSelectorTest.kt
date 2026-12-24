@@ -46,6 +46,29 @@ class TranscriptionSelectorTest {
         assertEquals(0, native.calls + vosk.calls)
     }
 
+    @Test
+    fun automaticModeReportsBothLocalFailures() = runTest {
+        val native = FakeTranscriber(
+            provider = TranscriptionProvider.NATIVE_ANDROID,
+            result = Result.failure(IllegalStateException("sin reconocimiento local")),
+        )
+        val vosk = FakeTranscriber(
+            provider = TranscriptionProvider.VOSK,
+            result = Result.failure(IllegalArgumentException("falta el modelo")),
+        )
+
+        val result = TranscriptionSelector(native, vosk).transcribe(
+            TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK,
+            File("audio.wav"),
+            "es-ES",
+        )
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message.contains("sin reconocimiento local"))
+        assertTrue(message.contains("falta el modelo"))
+    }
+
     private class FakeTranscriber(
         override val provider: TranscriptionProvider,
         private val result: Result<TranscriptionResult?>,
