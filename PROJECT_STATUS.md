@@ -26,6 +26,8 @@ en GitHub Actions; checklist físico pendiente.**
   de API.
 - El run CI `51674229520` sobre `dev` (`7190577`) completó
   `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctamente.
+- El commit actual `56ad4dc`, que añade el workflow manual de APK directo,
+  también pasó esos gates en el run `51682391626`.
 
 ## Pendiente inmediato
 
