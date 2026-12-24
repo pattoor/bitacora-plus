@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Bitácora Multimedia</string>
+    <string name="app_subtitle">Diario local y privado</string>
+    <string name="capture_overlay">Activar botón flotante</string>
+    <string name="capture_overlay_stop">Desactivar botón flotante</string>
+    <string name="write_note">Escribir nota</string>
+    <string name="settings">Ajustes</string>
+    <string name="export">Exportar</string>
+    <string name="history">Historial</string>
+    <string name="empty_history">Todavía no hay registros.</string>
+    <string name="permissions_required">Se necesitan permisos explícitos para capturar.</string>
+    <string name="overlay_active">Botón flotante activo. Mantén pulsado para capturar.</string>
+    <string name="overlay_inactive">Botón flotante desactivado.</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="close">Cerrar</string>
+    <string name="transcription_test">Probar transcripción local</string>
+    <string name="choose_audio">Elegir audio guardado</string>
+    <string name="run_transcription">Transcribir sin red</string>
+    <string name="transcription_disabled">Transcripción desactivada</string>
+    <string name="provider_native">Native Android (experimental)</string>
+    <string name="provider_vosk">Vosk (modelo instalado)</string>
+    <string name="provider_automatic">Automático offline</string>
+    <string name="provider_unavailable">Proveedor no disponible en este dispositivo.</string>
+    <string name="model_management">Modelo Vosk</string>
+    <string name="download_model">Descargar modelo español</string>
+    <string name="import_model">Instalar paquete Vosk local</string>
+    <string name="remove_model">Eliminar modelo</string>
+    <string name="check_updates">Buscar actualizaciones</string>
+</resources>
+
