@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/release.sh — release reproducible (docker compose run --rm android-release).
+# scripts/release.sh — prepara una release firmada en GitHub Actions.
 #
 # Requiere secretos del entorno (nunca embebidos en el repositorio):
-#   KEYSTORE_PATH      ruta dentro de /work al keystore persistente externo
+#   KEYSTORE_PATH      ruta dentro del checkout al keystore persistente externo
 #   KEYSTORE_PASSWORD  contraseña del keystore
 #   KEY_ALIAS          alias de la clave de firma
 #   KEY_PASSWORD       contraseña de la clave
@@ -19,14 +19,26 @@ for var in KEYSTORE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
   [ -n "${!var:-}" ] || die "Variable de entorno $var no definida. Proveerla vía .env local o secretos del runner."
 done
 
-# KEYSTORE_PATH debe ser relativo a /work o absoluto dentro de /work.
+# KEYSTORE_PATH debe ser relativo al checkout o una ruta absoluta dentro de él.
 case "$KEYSTORE_PATH" in
-  /work/*) KEYSTORE_FILE="$KEYSTORE_PATH" ;;
-  /*) die "KEYSTORE_PATH debe apuntar dentro del proyecto montado en /work (montaje del runner), no a una ruta del host." ;;
-  *) KEYSTORE_FILE="/work/$KEYSTORE_PATH" ;;
+  /*) KEYSTORE_FILE="$KEYSTORE_PATH" ;;
+  *) KEYSTORE_FILE="$REPO_ROOT/$KEYSTORE_PATH" ;;
 esac
+REPO_ROOT_REAL="$(cd "$REPO_ROOT" && pwd -P)"
+KEYSTORE_FILE="$(realpath -e -- "$KEYSTORE_FILE" 2>/dev/null || true)"
+[ -n "$KEYSTORE_FILE" ] || die "Keystore no encontrado (no imprimir contenido)."
+case "$KEYSTORE_FILE" in
+  "$REPO_ROOT_REAL"/*) ;;
+  *) die "KEYSTORE_PATH debe apuntar dentro del checkout." ;;
+esac
+[ -f "$KEYSTORE_FILE" ] || die "Keystore no encontrado (no imprimir contenido)."
 
-[ -f "$KEYSTORE_FILE" ] || die "Keystore no encontrado en $KEYSTORE_FILE (no imprimir contenido)."
+# La aplicación usa este certificado para rechazar APKs firmados con otra
+# clave durante las actualizaciones. El secreto nunca se imprime.
+CERTIFICATE_SHA256="${RELEASE_CERTIFICATE_SHA256:-}"
+[[ "$CERTIFICATE_SHA256" =~ ^[0-9a-fA-F]{64}$ ]] ||
+  die "RELEASE_CERTIFICATE_SHA256 debe ser SHA-256 hexadecimal de 64 caracteres."
+export ORG_GRADLE_PROJECT_releaseCertificateSha256="$CERTIFICATE_SHA256"
 
 # ---------- Construcción de la release firmada ----------
 run_gradle assembleRelease
@@ -40,7 +52,7 @@ MANIFEST="./dist/release-manifest.txt"
 {
   echo "Bitácora Multimedia — manifest de release"
   echo "Fecha UTC        : $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-  echo "Keystore         : $KEYSTORE_PATH (no se imprime el fichero)"
+  echo "Keystore         : protegido por secreto del runner"
   echo "SDK              : compile/target 35, min 29, build-tools ${ANDROID_BUILD_TOOLS:-35.0.0}"
   echo "Gradle           : 8.9 (wrapper con distributionSha256Sum)"
   echo

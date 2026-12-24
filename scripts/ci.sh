@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/ci.sh — quality gates reproducibles (docker compose run --rm android-ci).
+# scripts/ci.sh — quality gates reproducibles para GitHub Actions.
 #
 # Gates automatizados aquí:
 #   1. testDebugUnitTest
@@ -21,8 +21,8 @@ run_gradle testDebugUnitTest
 run_gradle lintDebug
 run_gradle assembleDebug
 
-# Los reportes viven en el volumen build-cache (/work/app/build); copiarlos al
-# bind-mount del proyecto para que el host/CI pueda subirlos como artefactos.
+# Copiar reportes al árbol del checkout para que GitHub Actions pueda subirlos
+# como artefactos.
 if [ -d ./app/build/reports ]; then
   mkdir -p ./reports-ci
   cp -r ./app/build/reports/. ./reports-ci/

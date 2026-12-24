@@ -10,8 +10,8 @@ cd "$REPO_ROOT"
 log() { printf '[bitacora-plus] %s\n' "$*"; }
 die() { printf '[bitacora-plus] ERROR: %s\n' "$*" >&2; exit 2; }
 
-# El proyecto Android (app/) no existe todavía en M0: fallar con un mensaje
-# explícito y código 2 en lugar de simular éxito.
+# Fallar con un mensaje explícito si falta la inicialización Android, en lugar
+# de simular éxito.
 require_project() {
   [ -f "./gradlew" ] || die "Falta ./gradlew (wrapper). Ejecutar 'gradle wrapper' o restaurar el wrapper."
   [ -f "./gradle/wrapper/gradle-wrapper.jar" ] || die "Falta gradle/wrapper/gradle-wrapper.jar."
@@ -20,8 +20,8 @@ require_project() {
   fi
 }
 
-# El wrapper en el host puede perder el bit de ejecución (p. ej. checkout en
-# Windows); en el contenedor lo reparamos de forma idempotente.
+# El wrapper puede perder el bit de ejecución al hacer checkout; lo reparamos
+# de forma idempotente en el runner de CI.
 ensure_wrapper_exec() {
   [ -x "./gradlew" ] || chmod +x ./gradlew
 }

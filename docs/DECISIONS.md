@@ -41,3 +41,11 @@ El trabajo normal usa OpenCode Go con los modelos y roles definidos en
 `AGENTS.md`. GPT Plus sólo se reserva para una auditoría crítica explícitamente
 autorizada.
 
+## ADR-008 — Build sólo en GitHub Actions
+
+Para no instalar ni dejar toolchains en los equipos de desarrollo, los quality
+gates y la release se ejecutan únicamente en GitHub Actions con JDK 17, Android
+SDK 35 y el Gradle Wrapper 8.9. Los runners son efímeros y el cache de Gradle
+es administrado por Actions. Docker queda fuera del camino soportado y no se
+invoca desde los workflows.
+

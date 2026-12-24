@@ -39,7 +39,8 @@ La configuración del proyecto vive en `.opencode/`. El agente primario es
 ## Reglas técnicas
 
 - Kotlin nativo, XML Views y AndroidX ligero; API mínima 29.
-- Compilación reproducible con versiones fijadas, Gradle Wrapper y Docker.
+- Compilación reproducible con versiones fijadas, Gradle Wrapper y GitHub
+  Actions. No instalar la toolchain ni ejecutar Docker en el equipo local.
 - Room/SQLite para metadatos, DataStore para preferencias y almacenamiento
   privado para multimedia.
 - MediaProjection para captura de pantalla/vídeo y micrófono externo mediante
@@ -64,8 +65,8 @@ La configuración del proyecto vive en `.opencode/`. El agente primario es
 
 1. Leer `PROJECT_STATUS.md`, `AGENTS.md` y sólo los documentos relevantes.
 2. Trabajar en `dev`; `main` contiene documentación/release validada.
-3. Implementar un hito acotado, ejecutar pruebas y compilación Docker cuando
-   esté disponible.
+3. Implementar un hito acotado y dejar los quality gates para GitHub Actions;
+   no ejecutar Docker ni instalar toolchains en el equipo local.
 4. Corregir la causa raíz, actualizar documentación y `PROJECT_STATUS.md`.
 5. Usar commits convencionales (`feat:`, `fix:`, `test:`, `docs:`, `build:`,
    `refactor:`, `ci:`), uno por unidad validada.

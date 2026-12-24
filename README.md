@@ -7,10 +7,9 @@ transcripción offline.
 
 ## Estado actual
 
-El repositorio acaba de inicializarse y contiene la documentación base de M0.
-La implementación Android se realizará en `dev`, no en `main`. Consulta
-[`PROJECT_STATUS.md`](PROJECT_STATUS.md) para el estado verificable y las
-limitaciones actuales.
+La implementación Android de M0 vive en `dev`; `main` conserva la
+documentación y las releases validadas. Consulta [`PROJECT_STATUS.md`](PROJECT_STATUS.md)
+para el estado verificable y las limitaciones actuales.
 
 ## Principios
 
@@ -35,20 +34,16 @@ limitaciones actuales.
   estabilización y pipeline de release.
 - **v0.4.0:** bloqueado hasta evaluar STT local y recibir aprobación.
 
-## Desarrollo reproducible
+## Build reproducible
 
-Requiere Docker Desktop/Engine para la ruta soportada:
+La ruta soportada es GitHub Actions: los workflows configuran JDK 17, Android
+SDK 35 y el Gradle Wrapper en un runner efímero. No hace falta instalar Java,
+Gradle, Android SDK ni Docker en el equipo local. Los quality gates se ejecutan
+en [`ci.yml`](.github/workflows/ci.yml); la release firmada sólo se inicia
+manualmente en [`release.yml`](.github/workflows/release.yml).
 
-```text
-docker compose run --rm android-build
-docker compose run --rm android-test
-docker compose run --rm android-ci
-docker compose run --rm android-release
-```
-
-La imagen fija JDK, Android SDK, Gradle y caches persistentes. Para la
-validación física se necesita un dispositivo API 29+ con autorización de
-depuración. Lee [`docs/BUILD_RELEASE_TEST.md`](docs/BUILD_RELEASE_TEST.md).
+Para la validación física se necesita un dispositivo API 29+ con autorización
+de depuración. Lee [`docs/BUILD_RELEASE_TEST.md`](docs/BUILD_RELEASE_TEST.md).
 
 ## Privacidad y límites
 

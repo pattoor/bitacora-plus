@@ -14,17 +14,18 @@ La combinación inicial fijada es:
 Si una dependencia deja de estar disponible, cambiarla mediante un commit
 `build:` y registrar el motivo en `docs/DECISIONS.md`.
 
-## Comandos
+## Ejecución reproducible
 
-```text
-docker compose run --rm android-build
-docker compose run --rm android-test
-docker compose run --rm android-ci
-docker compose run --rm android-release
-```
+La compilación y los quality gates se ejecutan únicamente en GitHub Actions:
 
-Los volúmenes `gradle-cache`, `android-sdk-cache` y `build-cache` evitan
-descargas/recompilaciones innecesarias. `dist/` contiene sólo artefactos
+- `.github/workflows/ci.yml`: `testDebugUnitTest`, `lintDebug` y
+  `assembleDebug`.
+- `.github/workflows/release.yml`: release firmada, checksum, manifest y
+  artefactos.
+
+Los workflows usan JDK 17, Android SDK 35 y Gradle Wrapper 8.9 en un runner
+efímero. El cache de Gradle pertenece al runner y no requiere instalar ni
+persistir herramientas en el equipo local. `dist/` contiene sólo artefactos
 generados y está ignorado.
 
 ## Quality gates
@@ -41,7 +42,10 @@ generados y está ignorado.
 
 La firma de producción usa un keystore persistente externo al repositorio:
 `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` y `KEY_PASSWORD` son secretos
-del runner. Nunca crear una clave nueva automáticamente ni imprimir secretos.
+del runner. `RELEASE_CERTIFICATE_SHA256` contiene el SHA-256 de la certificación
+de la clave de firma y también es obligatorio para validar futuras
+actualizaciones. Nunca crear una clave nueva automáticamente ni imprimir
+secretos.
 La release incluye APK firmado, checksum SHA-256, manifest, changelog y
 reporte de tests. Sólo `workflow_dispatch` puede publicar.
 
