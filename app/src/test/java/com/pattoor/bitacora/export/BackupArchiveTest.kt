@@ -9,8 +9,11 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.runner.RunWith
 import org.junit.Test
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class BackupArchiveTest {
     @Test
     fun createsAndValidatesManifestAndAssetChecksum() {
