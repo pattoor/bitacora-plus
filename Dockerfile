@@ -9,6 +9,9 @@
 
 FROM eclipse-temurin:17-jdk-jammy@sha256:060834edc890c9bce62bb27478ef17db3ffade71475e45bea3dd73e137f517cf
 
+# RUN con tuberías usa bash con pipefail (hadolint DL4006).
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 # ---------- Argumentos fijados (no usar "latest" aquí) ----------
 ARG CMDLINE_TOOLS_VERSION=11076708
 # sha256 de commandlinetools-linux-11076708_latest.zip, verificado en build.
@@ -26,6 +29,10 @@ ENV ANDROID_HOME=/opt/android-sdk \
     LC_ALL=C.UTF-8
 
 # ---------- Dependencias del sistema (mínimas) ----------
+# DL3008: no se fijan versiones de paquetes apt porque el repositorio de Ubuntu
+# es mutable y el pin real de la base es el digest de la imagen; los componentes
+# críticos (cmdline-tools) sí están fijados y verificados por SHA-256.
+# hadolint ignore=DL3008
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
