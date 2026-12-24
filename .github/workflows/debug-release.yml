@@ -89,7 +89,7 @@ jobs:
           RELEASE_TAG_INPUT: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          tag="${RELEASE_TAG_INPUT:-debug-v0.3.0-ci-${GITHUB_RUN_NUMBER}}"
+          tag="${RELEASE_TAG_INPUT:-debug-v0.3.0-ci-${GITHUB_RUN_ID}}"
           [[ "$tag" =~ ^debug-v[0-9]+\.[0-9]+\.[0-9]+-ci-[0-9]+$ ]] || {
             echo "::error::El tag debe cumplir debug-vX.Y.Z-ci-N."
             exit 2
