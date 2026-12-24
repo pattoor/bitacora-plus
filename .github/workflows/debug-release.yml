@@ -1,4 +1,4 @@
-name: Debug APK release
+name: Bitácora Multimedia — APK de prueba
 
 # Publica únicamente una pre-release debug solicitada manualmente desde `dev`.
 # Los artifacts de Actions siguen siendo ZIP; la pre-release adjunta el APK
@@ -72,7 +72,7 @@ jobs:
           sha256sum dist-debug/app-debug.apk > dist-debug/app-debug.apk.sha256
           apk_sha="$(cut -d' ' -f1 dist-debug/app-debug.apk.sha256)"
           cat > dist-debug/notes.md <<EOF
-          # Bitácora Multimedia — debug
+          # Bitácora Multimedia — APK de prueba
 
           Pre-release debug generada por GitHub Actions desde \`${GITHUB_SHA}\`.
 
@@ -97,7 +97,7 @@ jobs:
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Bitácora Multimedia ${tag}" \
+            --title "Bitácora Multimedia — APK de prueba ${tag}" \
             --notes-file dist-debug/notes.md \
             --prerelease \
             dist-debug/app-debug.apk \

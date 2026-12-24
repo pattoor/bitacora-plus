@@ -2,34 +2,71 @@ package com.pattoor.bitacora.transcription
 
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
-import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.pattoor.bitacora.R
+import com.pattoor.bitacora.data.BitacoraDatabase
+import com.pattoor.bitacora.data.RecordRepository
+import com.pattoor.bitacora.domain.AssetState
+import com.pattoor.bitacora.domain.AssetType
+import com.pattoor.bitacora.domain.Record
+import com.pattoor.bitacora.storage.PrivateAssetStore
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class TranscriptionTestActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_RECORD_ID = "transcription_record_id"
+    }
+
     private lateinit var providerSpinner: Spinner
     private lateinit var resultText: TextView
+    private lateinit var sourceText: TextView
+    private lateinit var availabilityText: TextView
     private lateinit var progress: ProgressBar
+    private lateinit var runButton: Button
+    private lateinit var repository: RecordRepository
+    private lateinit var assetStore: PrivateAssetStore
     private var selectedAudio: File? = null
+    private var languageTag: String = "es-ES"
+
+    private val providerValues = listOf(
+        TranscriptionProvider.NATIVE_ANDROID,
+        TranscriptionProvider.VOSK,
+        TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK,
+    )
 
     private val openAudio = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) {
             lifecycleScope.launch {
-                selectedAudio = copyToPrivateCache(uri)
-                resultText.text = selectedAudio?.name ?: "No se pudo abrir el audio"
+                runCatching { copyToPrivateCache(uri) }
+                    .onSuccess { file ->
+                        selectedAudio = file
+                        runButton.isEnabled = true
+                        sourceText.text = getString(
+                            R.string.transcription_source_external,
+                            file.name,
+                        )
+                        availabilityText.text = ""
+                        resultText.text = getString(R.string.transcription_ready)
+                    }
+                    .onFailure { error ->
+                        selectedAudio = null
+                        runButton.isEnabled = false
+                        resultText.text = formatFailure(error)
+                    }
             }
         }
     }
@@ -38,70 +75,257 @@ class TranscriptionTestActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_transcription_test)
         providerSpinner = findViewById(R.id.provider_spinner)
+        sourceText = findViewById(R.id.transcription_source)
+        availabilityText = findViewById(R.id.transcription_availability)
         resultText = findViewById(R.id.transcription_result)
         progress = findViewById(R.id.transcription_progress)
-        val values = listOf(
-            TranscriptionProvider.NATIVE_ANDROID,
-            TranscriptionProvider.VOSK,
-            TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK,
-        )
+        runButton = findViewById(R.id.button_run_transcription)
+        val database = BitacoraDatabase.create(this)
+        assetStore = PrivateAssetStore(filesDir)
+        repository = RecordRepository(database, assetStore)
         providerSpinner.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_dropdown_item,
-            values.map { it.name },
+            providerValues.map(::providerLabel),
         )
         findViewById<Button>(R.id.button_choose_audio).setOnClickListener {
             openAudio.launch(arrayOf("audio/*", "application/octet-stream"))
         }
-        findViewById<Button>(R.id.button_run_transcription).setOnClickListener {
-            runTranscription(values[providerSpinner.selectedItemPosition])
+        runButton.isEnabled = false
+        runButton.setOnClickListener {
+            val provider = providerValues.getOrElse(providerSpinner.selectedItemPosition) {
+                TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK
+            }
+            runTranscription(provider)
+        }
+
+        val rawRecordId = intent.getStringExtra(EXTRA_RECORD_ID)
+        val recordId = rawRecordId?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        if (rawRecordId != null && recordId == null) {
+            resultText.text = getString(R.string.transcription_record_not_found)
+        } else if (recordId != null) {
+            lifecycleScope.launch { loadRecording(recordId) }
+        } else {
+            sourceText.text = getString(R.string.transcription_no_audio)
+        }
+    }
+
+    private suspend fun loadRecording(recordId: UUID) {
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                val record = repository.getRecord(recordId)
+                    ?: return@runCatching RecordingSource(
+                        file = null,
+                        description = getString(R.string.transcription_record_not_found),
+                    )
+                val asset = repository.getAssets(recordId).firstOrNull {
+                    it.type == AssetType.AUDIO || it.type == AssetType.VOICE_NOTE
+                } ?: return@runCatching RecordingSource(
+                    file = null,
+                    description = recordingDescription(record, null, null),
+                )
+                val state = repository.refreshAssetIntegrity(asset.id)
+                val file = assetStore.resolve(asset.relativePath)
+                if (state != AssetState.PRESENT || file == null || !file.isFile) {
+                    RecordingSource(
+                        file = null,
+                        description = recordingDescription(record, asset.mimeType, state),
+                    )
+                } else {
+                    RecordingSource(
+                        file = file,
+                        description = recordingDescription(record, asset.mimeType, state),
+                    )
+                }
+            }.getOrElse { error ->
+                RecordingSource(file = null, description = formatFailure(error))
+            }
+        }
+        selectedAudio = loaded.file
+        runButton.isEnabled = loaded.file != null
+        sourceText.text = loaded.description
+        resultText.text = if (loaded.file != null) {
+            getString(R.string.transcription_ready)
+        } else {
+            getString(R.string.transcription_file_missing)
         }
     }
 
     private fun runTranscription(provider: TranscriptionProvider) {
         val audio = selectedAudio
-        if (audio == null) {
-            resultText.text = "Elige un archivo WAV guardado primero."
+        if (audio == null || !audio.isFile) {
+            resultText.text = getString(R.string.transcription_no_audio)
             return
         }
         progress.visibility = View.VISIBLE
+        runButton.isEnabled = false
+        availabilityText.text = getString(R.string.transcription_checking)
         lifecycleScope.launch {
-            val transcriber: Transcriber = when (provider) {
-                TranscriptionProvider.NATIVE_ANDROID -> NativeAndroidTranscriber(this@TranscriptionTestActivity)
-                TranscriptionProvider.VOSK -> VoskTranscriber(this@TranscriptionTestActivity)
-                TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK -> TranscriptionSelector(
-                    NativeAndroidTranscriber(this@TranscriptionTestActivity),
-                    VoskTranscriber(this@TranscriptionTestActivity),
-                ).let { selector ->
-                    object : Transcriber {
-                        override val provider = TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK
-
-                        override suspend fun availability(languageTag: String) =
-                            TranscriberAvailability.Available
-
-                        override suspend fun transcribe(audioFile: File, languageTag: String) =
-                            selector.transcribe(provider, audioFile, languageTag)
-                    }
+            try {
+                val outcome = withContext(Dispatchers.IO) {
+                    executeTranscription(provider, audio)
                 }
-
-                TranscriptionProvider.DISABLED -> error("Disabled provider")
+                availabilityText.text = outcome.availability
+                resultText.text = outcome.result.fold(
+                    onSuccess = {
+                        buildString {
+                            append(it.text)
+                            append("\n\n")
+                            append("Proveedor: ")
+                            append(providerLabel(it.provider))
+                            append("\nTiempo: ")
+                            append(it.processingTimeMs)
+                            append(" ms")
+                        }
+                    },
+                    onFailure = { formatFailure(it) },
+                )
+            } catch (error: Throwable) {
+                availabilityText.text = getString(R.string.transcription_provider_error)
+                resultText.text = formatFailure(error)
+            } finally {
+                progress.visibility = View.GONE
+                runButton.isEnabled = selectedAudio?.isFile == true
             }
-            val result = transcriber.transcribe(audio, "es-ES")
-            progress.visibility = View.GONE
-            resultText.text = result.fold(
-                onSuccess = { "${it.text}\n\nProveedor: ${it.provider}\nTiempo: ${it.processingTimeMs} ms" },
-                onFailure = { "Falló sin borrar el audio: ${it.message}" },
+        }
+    }
+
+    private suspend fun executeTranscription(
+        provider: TranscriptionProvider,
+        audio: File,
+    ): TranscriptionDiagnostic {
+        val native = NativeAndroidTranscriber(this)
+        val vosk = VoskTranscriber(this)
+        val selector = TranscriptionSelector(native, vosk)
+        return when (provider) {
+            TranscriptionProvider.NATIVE_ANDROID -> {
+                val availability = native.availability(languageTag)
+                if (availability is TranscriberAvailability.Unavailable) {
+                    TranscriptionDiagnostic(
+                        availability = "Native Android: ${availability.reason}",
+                        result = Result.failure(IllegalStateException(availability.reason)),
+                    )
+                } else {
+                    TranscriptionDiagnostic(
+                        availability = "Native Android: disponible",
+                        result = selector.transcribe(provider, audio, languageTag),
+                    )
+                }
+            }
+
+            TranscriptionProvider.VOSK -> {
+                val availability = vosk.availability(languageTag)
+                if (availability is TranscriberAvailability.Unavailable) {
+                    TranscriptionDiagnostic(
+                        availability = "Vosk: ${availability.reason}",
+                        result = Result.failure(IllegalStateException(availability.reason)),
+                    )
+                } else {
+                    TranscriptionDiagnostic(
+                        availability = "Vosk: disponible",
+                        result = selector.transcribe(provider, audio, languageTag),
+                    )
+                }
+            }
+
+            TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK -> {
+                val nativeAvailability = native.availability(languageTag)
+                val voskAvailability = vosk.availability(languageTag)
+                val summary = buildString {
+                    append("Native Android: ")
+                    append(availabilityReason(nativeAvailability))
+                    append("\nVosk: ")
+                    append(availabilityReason(voskAvailability))
+                }
+                if (nativeAvailability is TranscriberAvailability.Unavailable &&
+                    voskAvailability is TranscriberAvailability.Unavailable
+                ) {
+                    TranscriptionDiagnostic(
+                        availability = summary,
+                        result = Result.failure(
+                            IllegalStateException("Ningún proveedor local está disponible"),
+                        ),
+                    )
+                } else {
+                    TranscriptionDiagnostic(
+                        availability = summary,
+                        result = selector.transcribe(provider, audio, languageTag),
+                    )
+                }
+            }
+
+            TranscriptionProvider.DISABLED -> TranscriptionDiagnostic(
+                availability = getString(R.string.transcription_disabled),
+                result = Result.failure(IllegalStateException("Transcription is disabled")),
             )
         }
     }
 
+    private fun availabilityReason(availability: TranscriberAvailability): String =
+        when (availability) {
+            TranscriberAvailability.Available -> "disponible"
+            is TranscriberAvailability.Unavailable -> availability.reason
+        }
+
+    private fun recordingDescription(
+        record: Record,
+        mimeType: String?,
+        state: AssetState?,
+    ): String = buildString {
+        append(record.title ?: record.mode.name)
+        append("\nEstado del registro: ")
+        append(record.state.name)
+        append("\nAudio: ")
+        append(mimeType ?: getString(R.string.recording_audio_missing))
+        if (state != null) {
+            append("\nIntegridad: ")
+            append(state.name)
+        }
+        if (!record.transcript.isNullOrBlank()) {
+            append("\nTranscripción guardada: ")
+            append(record.transcript)
+        }
+    }
+
+    private fun providerLabel(provider: TranscriptionProvider): String = when (provider) {
+        TranscriptionProvider.NATIVE_ANDROID -> getString(R.string.provider_native)
+        TranscriptionProvider.VOSK -> getString(R.string.provider_vosk)
+        TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK -> getString(R.string.provider_automatic)
+        TranscriptionProvider.DISABLED -> getString(R.string.transcription_disabled)
+    }
+
+    private fun formatFailure(error: Throwable): String = buildString {
+        append(error::class.java.simpleName)
+        error.message?.takeIf { it.isNotBlank() }?.let {
+            append(": ")
+            append(it)
+        }
+        append("\n\n")
+        append(getString(R.string.transcription_original_preserved))
+    }
+
     private suspend fun copyToPrivateCache(uri: Uri): File = withContext(Dispatchers.IO) {
         val destination = File(cacheDir, "transcription-input-${System.currentTimeMillis()}")
-        contentResolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "No se pudo abrir el audio" }
-            destination.outputStream().use { output -> input.copyTo(output) }
+        try {
+            contentResolver.openInputStream(uri).use { input ->
+                requireNotNull(input) { "No se pudo abrir el audio" }
+                destination.outputStream().use { output -> input.copyTo(output) }
+            }
+            destination
+        } catch (error: Throwable) {
+            destination.delete()
+            throw error
         }
-        destination
     }
+
+    private data class RecordingSource(
+        val file: File?,
+        val description: String,
+    )
+
+    private data class TranscriptionDiagnostic(
+        val availability: String,
+        val result: Result<TranscriptionResult>,
+    )
 }
 

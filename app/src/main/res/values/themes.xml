@@ -2,11 +2,20 @@
     <style name="Theme.Bitacora" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">@color/bitacora_accent</item>
+        <item name="android:windowBackground">@color/bitacora_surface</item>
+        <item name="android:textColorPrimary">@color/bitacora_text</item>
+        <item name="android:textColorSecondary">@color/bitacora_text_secondary</item>
         <item name="android:navigationBarColor">@color/bitacora_surface</item>
         <item name="android:statusBarColor">@color/bitacora_primary_dark</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">@bool/bitacora_light_navigation_bar</item>
         <item name="colorPrimary">@color/bitacora_primary</item>
+        <item name="colorOnPrimary">@color/bitacora_on_primary</item>
         <item name="colorSecondary">@color/bitacora_accent</item>
+        <item name="colorOnSecondary">@color/bitacora_on_primary</item>
+        <item name="colorSurface">@color/bitacora_surface</item>
+        <item name="colorOnSurface">@color/bitacora_text</item>
+        <item name="colorSurfaceVariant">@color/bitacora_surface_variant</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>

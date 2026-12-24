@@ -18,12 +18,30 @@ enum class CaptureGesture {
     TOGGLE
 }
 
+enum class AppTheme {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+const val MIN_OVERLAY_SIZE_DP = 48
+const val MAX_OVERLAY_SIZE_DP = 120
+const val DEFAULT_OVERLAY_SIZE_DP = 64
+const val MIN_OVERLAY_OPACITY_PERCENT = 20
+const val MAX_OVERLAY_OPACITY_PERCENT = 100
+const val DEFAULT_OVERLAY_OPACITY_PERCENT = 100
+
 data class AppSettings(
     val captureMode: CaptureMode = CaptureMode.SCREENSHOT_AUDIO,
     val gesture: CaptureGesture = CaptureGesture.HOLD,
     val transcriptionMode: TranscriptionMode = TranscriptionMode.DISABLED,
     val languageTag: String = "es-ES",
     val skippedVersionCode: Long? = null,
+    val overlaySizeDp: Int = DEFAULT_OVERLAY_SIZE_DP,
+    val overlayOpacityPercent: Int = DEFAULT_OVERLAY_OPACITY_PERCENT,
+    val overlayPositionX: Int? = null,
+    val overlayPositionY: Int? = null,
+    val theme: AppTheme = AppTheme.SYSTEM,
 )
 
 class SettingsStore(private val context: Context) {
@@ -34,6 +52,11 @@ class SettingsStore(private val context: Context) {
         val languageTag = stringPreferencesKey("language_tag")
         val transcriptionEnabled = booleanPreferencesKey("transcription_enabled")
         val skippedVersionCode = intPreferencesKey("skipped_version_code")
+        val overlaySizeDp = intPreferencesKey("overlay_size_dp")
+        val overlayOpacityPercent = intPreferencesKey("overlay_opacity_percent")
+        val overlayPositionX = intPreferencesKey("overlay_position_x")
+        val overlayPositionY = intPreferencesKey("overlay_position_y")
+        val theme = stringPreferencesKey("theme")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { preferences ->
@@ -56,6 +79,17 @@ class SettingsStore(private val context: Context) {
             transcriptionMode = transcriptionMode,
             languageTag = preferences[Keys.languageTag] ?: "es-ES",
             skippedVersionCode = preferences[Keys.skippedVersionCode]?.toLong(),
+            overlaySizeDp = preferences[Keys.overlaySizeDp]
+                ?.coerceIn(MIN_OVERLAY_SIZE_DP, MAX_OVERLAY_SIZE_DP)
+                ?: DEFAULT_OVERLAY_SIZE_DP,
+            overlayOpacityPercent = preferences[Keys.overlayOpacityPercent]
+                ?.coerceIn(MIN_OVERLAY_OPACITY_PERCENT, MAX_OVERLAY_OPACITY_PERCENT)
+                ?: DEFAULT_OVERLAY_OPACITY_PERCENT,
+            overlayPositionX = preferences[Keys.overlayPositionX]?.coerceAtLeast(0),
+            overlayPositionY = preferences[Keys.overlayPositionY]?.coerceAtLeast(0),
+            theme = preferences[Keys.theme]
+                ?.let { value -> runCatching { AppTheme.valueOf(value) }.getOrNull() }
+                ?: AppTheme.SYSTEM,
         )
     }
 
@@ -88,6 +122,39 @@ class SettingsStore(private val context: Context) {
                 it[Keys.skippedVersionCode] = versionCode.toInt()
             }
         }
+    }
+
+    suspend fun setOverlaySizeDp(sizeDp: Int) {
+        require(sizeDp in MIN_OVERLAY_SIZE_DP..MAX_OVERLAY_SIZE_DP) {
+            "overlaySizeDp está fuera de rango"
+        }
+        context.settingsDataStore.edit { it[Keys.overlaySizeDp] = sizeDp }
+    }
+
+    suspend fun setOverlayOpacityPercent(opacityPercent: Int) {
+        require(opacityPercent in MIN_OVERLAY_OPACITY_PERCENT..MAX_OVERLAY_OPACITY_PERCENT) {
+            "overlayOpacityPercent está fuera de rango"
+        }
+        context.settingsDataStore.edit { it[Keys.overlayOpacityPercent] = opacityPercent }
+    }
+
+    suspend fun setOverlayPosition(x: Int, y: Int) {
+        require(x >= 0 && y >= 0) { "La posición del overlay no puede ser negativa" }
+        context.settingsDataStore.edit {
+            it[Keys.overlayPositionX] = x
+            it[Keys.overlayPositionY] = y
+        }
+    }
+
+    suspend fun resetOverlayPosition() {
+        context.settingsDataStore.edit {
+            it.remove(Keys.overlayPositionX)
+            it.remove(Keys.overlayPositionY)
+        }
+    }
+
+    suspend fun setTheme(theme: AppTheme) {
+        context.settingsDataStore.edit { it[Keys.theme] = theme.name }
     }
 }
 

@@ -1,0 +1,11 @@
+<resources>
+    <color name="bitacora_primary">#8ED4B4</color>
+    <color name="bitacora_primary_dark">#0B241C</color>
+    <color name="bitacora_accent">#FFB38D</color>
+    <color name="bitacora_surface">#101512</color>
+    <color name="bitacora_text">#F2F7F3</color>
+    <color name="bitacora_text_secondary">#C4D0C9</color>
+    <color name="bitacora_surface_variant">#27332D</color>
+    <color name="bitacora_on_primary">#082117</color>
+    <color name="bitacora_on_accent">#3A170A</color>
+</resources>

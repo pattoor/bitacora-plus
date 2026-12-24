@@ -49,3 +49,19 @@ SDK 35 y el Gradle Wrapper 8.9. Los runners son efímeros y el cache de Gradle
 es administrado por Actions. Docker queda fuera del camino soportado y no se
 invoca desde los workflows.
 
+## ADR-009 — Overlay configurable y preview local
+
+El botón flotante conserva tamaño, opacidad y coordenadas en DataStore. El
+servicio limita las coordenadas al display actual y guarda la posición al
+terminar el arrastre; nunca usa una ruta pública ni requiere red. La
+previsualización abre sólo assets privados que pasan tamaño y SHA-256, mantiene
+un único `MediaPlayer` activo y libera el reproductor al detenerse la
+actividad.
+
+## ADR-010 — Diagnóstico visible de STT
+
+La prueba manual de transcripción se puede abrir desde cada registro con audio.
+Muestra disponibilidad de Native Android y Vosk, proveedor efectivo, tiempo y
+el error concreto; el fallback sólo intenta proveedores locales explícitos.
+Un fallo de diagnóstico no cambia ni elimina el audio original.
+

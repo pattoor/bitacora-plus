@@ -7,20 +7,26 @@ import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.Switch
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.pattoor.bitacora.R
+import com.pattoor.bitacora.toNightMode
 import com.pattoor.bitacora.domain.CaptureMode
 import com.pattoor.bitacora.domain.TranscriptionMode
 import com.pattoor.bitacora.transcription.VoskModelManager
 import com.pattoor.bitacora.updater.UpdateManager
 import com.pattoor.bitacora.updater.UpdateDecision
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,7 +41,15 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var settingsStore: SettingsStore
     private lateinit var modeSpinner: Spinner
     private lateinit var gestureSpinner: Spinner
+    private lateinit var themeSpinner: Spinner
     private lateinit var transcriptionSwitch: Switch
+    private lateinit var overlaySizeSeekBar: SeekBar
+    private lateinit var overlayOpacitySeekBar: SeekBar
+    private lateinit var overlaySizeValue: TextView
+    private lateinit var overlayOpacityValue: TextView
+    private var applyingSettings = true
+    private var overlaySizeSaveJob: Job? = null
+    private var overlayOpacitySaveJob: Job? = null
     private val modeValues = listOf(
         CaptureMode.SCREENSHOT_AUDIO,
         CaptureMode.SCREENSHOT,
@@ -44,6 +58,7 @@ class SettingsActivity : AppCompatActivity() {
         CaptureMode.VOICE_NOTE,
     )
     private val gestureValues = listOf(CaptureGesture.HOLD, CaptureGesture.TOGGLE)
+    private val themeValues = listOf(AppTheme.SYSTEM, AppTheme.LIGHT, AppTheme.DARK)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,7 +66,12 @@ class SettingsActivity : AppCompatActivity() {
         settingsStore = SettingsStore(this)
         modeSpinner = findViewById(R.id.capture_mode_spinner)
         gestureSpinner = findViewById(R.id.gesture_spinner)
+        themeSpinner = findViewById(R.id.theme_spinner)
         transcriptionSwitch = findViewById(R.id.transcription_switch)
+        overlaySizeSeekBar = findViewById(R.id.overlay_size_seekbar)
+        overlayOpacitySeekBar = findViewById(R.id.overlay_opacity_seekbar)
+        overlaySizeValue = findViewById(R.id.overlay_size_value)
+        overlayOpacityValue = findViewById(R.id.overlay_opacity_value)
         modeSpinner.adapter = ArrayAdapter(
             this,
             android.R.layout.simple_spinner_dropdown_item,
@@ -62,29 +82,98 @@ class SettingsActivity : AppCompatActivity() {
             android.R.layout.simple_spinner_dropdown_item,
             gestureValues.map { it.name },
         )
+        themeSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            themeValues.map(::themeLabel),
+        )
 
         lifecycleScope.launch {
             val settings = settingsStore.settings.first()
+            applyingSettings = true
             modeSpinner.setSelection(modeValues.indexOf(settings.captureMode).coerceAtLeast(0))
             gestureSpinner.setSelection(gestureValues.indexOf(settings.gesture).coerceAtLeast(0))
+            themeSpinner.setSelection(themeValues.indexOf(settings.theme).coerceAtLeast(0))
             transcriptionSwitch.isChecked = settings.transcriptionMode != TranscriptionMode.DISABLED
+            overlaySizeSeekBar.progress = settings.overlaySizeDp - MIN_OVERLAY_SIZE_DP
+            overlayOpacitySeekBar.progress =
+                settings.overlayOpacityPercent - MIN_OVERLAY_OPACITY_PERCENT
+            updateOverlaySizeLabel(settings.overlaySizeDp)
+            updateOverlayOpacityLabel(settings.overlayOpacityPercent)
+            applyingSettings = false
         }
         modeSpinner.setOnItemSelectedListener(SimpleSelectionListener {
-            modeValues.getOrNull(modeSpinner.selectedItemPosition)?.let { selected ->
-                lifecycleScope.launch { settingsStore.setCaptureMode(selected) }
+            if (!applyingSettings) {
+                modeValues.getOrNull(modeSpinner.selectedItemPosition)?.let { selected ->
+                    lifecycleScope.launch { settingsStore.setCaptureMode(selected) }
+                }
             }
         })
         gestureSpinner.setOnItemSelectedListener(SimpleSelectionListener {
-            gestureValues.getOrNull(gestureSpinner.selectedItemPosition)?.let { selected ->
-                lifecycleScope.launch { settingsStore.setGesture(selected) }
+            if (!applyingSettings) {
+                gestureValues.getOrNull(gestureSpinner.selectedItemPosition)?.let { selected ->
+                    lifecycleScope.launch { settingsStore.setGesture(selected) }
+                }
             }
         })
+        themeSpinner.setOnItemSelectedListener(SimpleSelectionListener {
+            if (!applyingSettings) {
+                themeValues.getOrNull(themeSpinner.selectedItemPosition)?.let { selected ->
+                    lifecycleScope.launch {
+                        settingsStore.setTheme(selected)
+                        AppCompatDelegate.setDefaultNightMode(selected.toNightMode())
+                    }
+                }
+            }
+        })
+        overlaySizeSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val value = (MIN_OVERLAY_SIZE_DP + progress)
+                    .coerceIn(MIN_OVERLAY_SIZE_DP, MAX_OVERLAY_SIZE_DP)
+                updateOverlaySizeLabel(value)
+                if (fromUser && !applyingSettings) {
+                    overlaySizeSaveJob?.cancel()
+                    overlaySizeSaveJob = lifecycleScope.launch {
+                        delay(150)
+                        settingsStore.setOverlaySizeDp(value)
+                    }
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        overlayOpacitySeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val value = (MIN_OVERLAY_OPACITY_PERCENT + progress)
+                    .coerceIn(MIN_OVERLAY_OPACITY_PERCENT, MAX_OVERLAY_OPACITY_PERCENT)
+                updateOverlayOpacityLabel(value)
+                if (fromUser && !applyingSettings) {
+                    overlayOpacitySaveJob?.cancel()
+                    overlayOpacitySaveJob = lifecycleScope.launch {
+                        delay(150)
+                        settingsStore.setOverlayOpacityPercent(value)
+                    }
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
         transcriptionSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!applyingSettings) {
+                lifecycleScope.launch {
+                    settingsStore.setTranscriptionMode(
+                        if (checked) TranscriptionMode.AUTOMATIC_OFFLINE_FALLBACK
+                        else TranscriptionMode.DISABLED,
+                    )
+                }
+            }
+        }
+        findViewById<Button>(R.id.button_reset_overlay_position).setOnClickListener {
             lifecycleScope.launch {
-                settingsStore.setTranscriptionMode(
-                    if (checked) TranscriptionMode.AUTOMATIC_OFFLINE_FALLBACK
-                    else TranscriptionMode.DISABLED,
-                )
+                settingsStore.resetOverlayPosition()
+                toast(getString(R.string.overlay_position_reset))
             }
         }
         findViewById<Button>(R.id.button_transcription_test).setOnClickListener {
@@ -183,6 +272,20 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    private fun updateOverlaySizeLabel(value: Int) {
+        overlaySizeValue.text = getString(R.string.overlay_size_value, value)
+    }
+
+    private fun updateOverlayOpacityLabel(value: Int) {
+        overlayOpacityValue.text = getString(R.string.overlay_opacity_value, value)
+    }
+
+    private fun themeLabel(theme: AppTheme): String = when (theme) {
+        AppTheme.SYSTEM -> getString(R.string.theme_system)
+        AppTheme.LIGHT -> getString(R.string.theme_light)
+        AppTheme.DARK -> getString(R.string.theme_dark)
     }
 
     private class SimpleSelectionListener(

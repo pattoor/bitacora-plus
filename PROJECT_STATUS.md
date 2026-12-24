@@ -3,7 +3,8 @@
 ## Milestone actual
 
 **M0 — implementación Android en `dev`; quality gates reproducibles validados
-en GitHub Actions; checklist físico pendiente.**
+en GitHub Actions para la base anterior; nuevas funciones en validación CI y
+checklist físico pendiente.**
 
 ## Completado
 
@@ -28,11 +29,17 @@ en GitHub Actions; checklist físico pendiente.**
   `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctamente.
 - El commit actual `56ad4dc`, que añade el workflow manual de APK directo,
   también pasó esos gates en el run `51682391626`.
+- Implementación en curso sobre `dev`: configuración persistente del botón
+  flotante (tamaño, opacidad y posición arrastrable), tema sistema/claro/oscuro,
+  previsualización de audio con una sola reproducción activa y diagnóstico
+  visual de transcripción por registro.
 
 ## Pendiente inmediato
 
 - Instalar el APK debug en Motorola E22 y Redmi Note 11 y ejecutar el checklist
   físico sin confundirlo con las pruebas sintéticas.
+- Ejecutar el CI del cambio de interfaz/audio/STT y publicar un APK debug nuevo
+  antes de probarlo en los dispositivos.
 - Añadir/validar tests instrumentados y migraciones Room.
 - Ejecutar checklist físico en dispositivos reales y preparar release sólo con
   autorización.
@@ -61,6 +68,8 @@ Evidencia CI reproducible más reciente:
 - Descarga directa:
   [`app-debug.apk`](https://github.com/pattoor/bitacora-plus/releases/download/debug-v0.3.0-ci-1/app-debug.apk);
   SHA-256: `fb1774c197d124e15e38f58f829da82f8845686d63f0a7dc9514ebc0029195e2`.
+- Ese APK corresponde a la base anterior; el APK con los cambios de overlay,
+  tema, audio y diagnóstico se publicará sólo después de su CI exitoso.
 
 ## Limitaciones conocidas
 
@@ -76,6 +85,10 @@ Evidencia CI reproducible más reciente:
   `.github/workflows/debug-release.yml`.
 - No existen todavía tests instrumentados ejecutados en hardware ni evidencia
   de migración Room/backup-restore en un dispositivo.
+- La previsualización valida tamaño y SHA-256 antes de entregar el asset a
+  `MediaPlayer`; no valida altavoces, volumen ni latencia sin hardware real.
+- La prueba visual de transcripción muestra disponibilidad y errores de Native
+  Android/Vosk, pero no convierte un proveedor local no disponible en uno remoto.
 - No se permite declarar v0.3.0 completado sin los gates descritos.
 
 ## Decisiones
@@ -85,7 +98,7 @@ documentación/release validada.
 
 ## Próxima acción
 
-Descargar el artefacto debug y ejecutar el checklist físico en dispositivos
-reales; mantener pendiente la release hasta resolver esos resultados y obtener
-autorización.
+Ejecutar el CI del cambio actual, publicar su APK debug directo y después
+ejecutar el checklist físico en dispositivos reales; mantener pendiente la
+release de producción hasta resolver esos resultados y obtener autorización.
 

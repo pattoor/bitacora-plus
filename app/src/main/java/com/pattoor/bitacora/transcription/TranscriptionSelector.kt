@@ -19,7 +19,32 @@ class TranscriptionSelector(
             TranscriptionProvider.VOSK -> vosk.transcribe(audioFile, languageTag)
             TranscriptionProvider.AUTOMATIC_OFFLINE_FALLBACK -> {
                 val nativeResult = native.transcribe(audioFile, languageTag)
-                if (nativeResult.isSuccess) nativeResult else vosk.transcribe(audioFile, languageTag)
+                if (nativeResult.isSuccess) {
+                    nativeResult
+                } else {
+                    val voskResult = vosk.transcribe(audioFile, languageTag)
+                    if (voskResult.isSuccess) {
+                        voskResult
+                    } else {
+                        Result.failure(
+                            IllegalStateException(
+                                "Native Android: ${failureDescription(nativeResult)}; " +
+                                    "Vosk: ${failureDescription(voskResult)}",
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun failureDescription(result: Result<*>): String {
+        val error = result.exceptionOrNull() ?: return "error desconocido"
+        return buildString {
+            append(error::class.java.simpleName)
+            error.message?.takeIf { it.isNotBlank() }?.let {
+                append(": ")
+                append(it)
             }
         }
     }

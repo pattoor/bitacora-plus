@@ -78,12 +78,25 @@ y tiene SHA-256
 La pre-release es debug, no está firmada con el keystore de producción y no
 sustituye la validación física.
 
+El workflow publica el nombre de proyecto **Bitácora Multimedia — APK de
+prueba** y sólo acepta ejecuciones manuales desde `dev`. El APK de una nueva
+función no se considera disponible hasta que su propio commit tenga CI
+exitoso.
+
 ## Checklist físico pendiente
 
 - Android 10+; Motorola E22 y Redmi Note 11.
 - permisos concedidos y revocados durante captura.
 - rotación, pantalla bloqueada, proceso terminado y poco espacio.
 - hold/toggle; screenshot, micrófono, vídeo y recuperación parcial.
+- tamaño, opacidad y arrastre del botón; comprobar que la posición se conserva
+  tras rotación y reinicio del servicio.
+- tema sistema, claro y oscuro; comprobar contraste de fondo, texto, botones y
+  notificación.
+- previsualización de audio por registro; reproducción, detención, asset
+  ausente/corrupto y exclusión de audio interno.
+- prueba visual de transcripción desde un registro; Native no disponible,
+  Vosk sin modelo, fallback local, error y conservación del audio original.
 - avión mode: Native on-device y Vosk instalado.
 - consumo, tiempo, memoria, precisión de palabras españolas, precios y moneda.
 - confirmar que no existe audio interno ni tráfico obligatorio.

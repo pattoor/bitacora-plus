@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +27,8 @@ import com.pattoor.bitacora.capture.CaptureService
 import com.pattoor.bitacora.capture.OverlayService
 import com.pattoor.bitacora.data.BitacoraDatabase
 import com.pattoor.bitacora.data.RecordRepository
+import com.pattoor.bitacora.domain.AssetState
+import com.pattoor.bitacora.domain.AssetType
 import com.pattoor.bitacora.domain.CaptureMode
 import com.pattoor.bitacora.domain.CaptureState
 import com.pattoor.bitacora.domain.Record
@@ -35,11 +38,14 @@ import com.pattoor.bitacora.export.JsonExporter
 import com.pattoor.bitacora.settings.CaptureGesture
 import com.pattoor.bitacora.settings.SettingsStore
 import com.pattoor.bitacora.storage.PrivateAssetStore
+import com.pattoor.bitacora.transcription.TranscriptionTestActivity
 import com.pattoor.bitacora.updater.ReleaseInfo
 import com.pattoor.bitacora.updater.UpdateDecision
 import com.pattoor.bitacora.updater.UpdateManager
 import java.text.DateFormat
+import java.io.File
 import java.util.Date
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,8 +75,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyHistory: TextView
     private lateinit var repository: RecordRepository
     private lateinit var settingsStore: SettingsStore
+    private lateinit var assetStore: PrivateAssetStore
     private var overlayActive = false
     private var pendingExportJson = false
+    private var previewPlayer: MediaPlayer? = null
+    private var previewRecordId: UUID? = null
+    private var previewButton: Button? = null
+    private var previewRequestId = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,7 +92,8 @@ class MainActivity : AppCompatActivity() {
         emptyHistory = findViewById(R.id.empty_history)
         settingsStore = SettingsStore(this)
         val database = BitacoraDatabase.create(this)
-        repository = RecordRepository(database, PrivateAssetStore(filesDir))
+        assetStore = PrivateAssetStore(filesDir)
+        repository = RecordRepository(database, assetStore)
 
         overlayButton.setOnClickListener {
             if (overlayActive) deactivateOverlay() else activateOverlay()
@@ -101,6 +113,11 @@ class MainActivity : AppCompatActivity() {
             repository.recoverAbandonedRecordings()
         }
         checkUpdatesOnStartup()
+    }
+
+    override fun onStop() {
+        releaseAudioPreview()
+        super.onStop()
     }
 
     override fun onResume() {
@@ -299,10 +316,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun renderHistory(records: List<Record>) {
+        releaseAudioPreview()
         historyContainer.removeAllViews()
         emptyHistory.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
         val dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         records.forEach { record ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 12, 0, 12)
+            }
             val text = TextView(this).apply {
                 text = buildString {
                     append(record.title ?: record.mode.name)
@@ -310,17 +332,171 @@ class MainActivity : AppCompatActivity() {
                     append(dateFormat.format(Date(record.createdAt)))
                     append("\n")
                     append(record.description.orEmpty().ifBlank { record.state.name })
+                    append("\n")
+                    append(getString(R.string.transcription_status, record.transcriptStatus.name))
                     if (!record.transcript.isNullOrBlank()) {
                         append("\n")
                         append(record.transcript)
                     }
+                    if (!record.errorCode.isNullOrBlank()) {
+                        append("\n")
+                        append(getString(R.string.record_error, record.errorCode))
+                    }
                 }
-                setPadding(0, 16, 0, 16)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.bitacora_text))
                 textSize = 16f
                 setTextIsSelectable(true)
             }
-            historyContainer.addView(text)
+            item.addView(text)
+            if (record.mode.expectedAssets.any {
+                    it == AssetType.AUDIO || it == AssetType.VOICE_NOTE
+                }
+            ) {
+                val actions = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                }
+                val preview = Button(this).apply {
+                    text = getString(R.string.recording_audio_preview)
+                    setOnClickListener { toggleAudioPreview(record, this) }
+                }
+                val transcription = Button(this).apply {
+                    text = getString(R.string.test_recording_transcription)
+                    setOnClickListener { openTranscriptionTest(record) }
+                }
+                actions.addView(
+                    preview,
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                actions.addView(
+                    transcription,
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                item.addView(actions)
+            }
+            historyContainer.addView(item)
         }
+    }
+
+    private fun toggleAudioPreview(record: Record, button: Button) {
+        if (previewRecordId == record.id && previewPlayer != null) {
+            releaseAudioPreview()
+            return
+        }
+        releaseAudioPreview()
+        val requestId = ++previewRequestId
+        previewButton = button
+        button.isEnabled = false
+        button.text = getString(R.string.recording_audio_loading)
+        lifecycleScope.launch {
+            val source = withContext(Dispatchers.IO) {
+                runCatching {
+                    val asset = repository.getAssets(record.id).firstOrNull {
+                        it.type == AssetType.AUDIO || it.type == AssetType.VOICE_NOTE
+                    } ?: return@runCatching AudioPreviewSource(
+                        file = null,
+                        error = getString(R.string.recording_audio_missing),
+                    )
+                    val state = repository.refreshAssetIntegrity(asset.id)
+                    if (state != AssetState.PRESENT) {
+                        return@runCatching AudioPreviewSource(
+                            file = null,
+                            error = getString(R.string.recording_audio_integrity_error),
+                        )
+                    }
+                    val file = assetStore.resolve(asset.relativePath)
+                    if (file == null || !file.isFile || file.length() == 0L) {
+                        AudioPreviewSource(
+                            file = null,
+                            error = getString(R.string.recording_audio_missing),
+                        )
+                    } else {
+                        AudioPreviewSource(file = file, error = null)
+                    }
+                }.getOrElse { error ->
+                    AudioPreviewSource(
+                        file = null,
+                        error = error.message ?: getString(R.string.recording_audio_unavailable),
+                    )
+                }
+            }
+            if (requestId != previewRequestId) return@launch
+            button.isEnabled = true
+            val file = source.file
+            if (file == null) {
+                button.text = getString(R.string.recording_audio_preview)
+                previewButton = null
+                showStatus(source.error ?: getString(R.string.recording_audio_unavailable))
+                return@launch
+            }
+            prepareAudioPreview(file, record.id, button, requestId)
+        }
+    }
+
+    private fun prepareAudioPreview(
+        file: File,
+        recordId: UUID,
+        button: Button,
+        requestId: Long,
+    ) {
+        val player = MediaPlayer()
+        previewPlayer = player
+        previewRecordId = recordId
+        previewButton = button
+        player.setOnPreparedListener {
+            if (requestId != previewRequestId || previewPlayer !== player) {
+                runCatching { player.release() }
+                return@setOnPreparedListener
+            }
+            button.isEnabled = true
+            button.text = getString(R.string.recording_audio_stop)
+            player.start()
+        }
+        player.setOnCompletionListener {
+            if (previewPlayer === player) releaseAudioPreview()
+        }
+        player.setOnErrorListener { _, _, _ ->
+            if (previewPlayer === player) {
+                releaseAudioPreview()
+                showStatus(getString(R.string.recording_audio_unavailable))
+            }
+            true
+        }
+        runCatching {
+            player.setDataSource(file.absolutePath)
+            player.prepareAsync()
+        }.onFailure {
+            runCatching { player.release() }
+            if (previewPlayer === player) {
+                releaseAudioPreview()
+                showStatus(it.message ?: getString(R.string.recording_audio_unavailable))
+            }
+        }
+    }
+
+    private fun releaseAudioPreview() {
+        previewRequestId++
+        previewPlayer?.let { player ->
+            runCatching {
+                if (player.isPlaying) player.stop()
+            }
+            runCatching { player.release() }
+        }
+        previewPlayer = null
+        previewRecordId = null
+        previewButton?.apply {
+            isEnabled = true
+            text = getString(R.string.recording_audio_preview)
+        }
+        previewButton = null
+    }
+
+    private fun openTranscriptionTest(record: Record) {
+        startActivity(
+            Intent(this, TranscriptionTestActivity::class.java).putExtra(
+                TranscriptionTestActivity.EXTRA_RECORD_ID,
+                record.id.toString(),
+            ),
+        )
     }
 
     private fun Record.toExport(): ExportRecord = ExportRecord(
@@ -343,6 +519,11 @@ class MainActivity : AppCompatActivity() {
     private fun showStatus(message: String) {
         status.text = message
     }
+
+    private data class AudioPreviewSource(
+        val file: File?,
+        val error: String?,
+    )
 
     private companion object {
         const val REQUEST_AUDIO = 10
