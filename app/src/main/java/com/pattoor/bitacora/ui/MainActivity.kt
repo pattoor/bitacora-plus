@@ -355,14 +355,12 @@ class MainActivity : AppCompatActivity() {
                 val actions = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                 }
-                val preview = Button(this).apply {
-                    text = getString(R.string.recording_audio_preview)
-                    setOnClickListener { toggleAudioPreview(record, this) }
-                }
-                val transcription = Button(this).apply {
-                    text = getString(R.string.test_recording_transcription)
-                    setOnClickListener { openTranscriptionTest(record) }
-                }
+                val preview = Button(this)
+                preview.text = getString(R.string.recording_audio_preview)
+                preview.setOnClickListener { toggleAudioPreview(record, preview) }
+                val transcription = Button(this)
+                transcription.text = getString(R.string.test_recording_transcription)
+                transcription.setOnClickListener { openTranscriptionTest(record) }
                 actions.addView(
                     preview,
                     LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
