@@ -164,18 +164,18 @@ class OverlayService : Service() {
                         cancelPendingCaptureStart()
                         if (dragging) {
                             schedulePositionSave(immediate = true)
-                        } else if (event.actionMasked == MotionEvent.ACTION_UP) {
-                            if (holdToRecord) {
-                                if (captureStarted) {
-                                    sendCapture(CaptureService.ACTION_STOP_CAPTURE)
-                                }
-                            } else {
-                                toggled = !toggled
-                                sendCapture(
-                                    if (toggled) CaptureService.ACTION_START_CAPTURE
-                                    else CaptureService.ACTION_STOP_CAPTURE,
-                                )
+                        } else if (holdToRecord) {
+                            if (captureStarted) {
+                                sendCapture(CaptureService.ACTION_STOP_CAPTURE)
                             }
+                        } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            toggled = !toggled
+                            sendCapture(
+                                if (toggled) CaptureService.ACTION_START_CAPTURE
+                                else CaptureService.ACTION_STOP_CAPTURE,
+                            )
+                        }
+                        if (!dragging && event.actionMasked == MotionEvent.ACTION_UP) {
                             view.performClick()
                         }
                         captureStarted = false
