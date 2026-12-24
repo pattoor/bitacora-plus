@@ -1,0 +1,27 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode-go/gpt-5.6-luna",
+  "default_agent": "lead",
+  "instructions": [
+    "AGENTS.md",
+    "PROJECT_STATUS.md",
+    "docs/*.md"
+  ],
+  "experimental": {
+    "todo": true,
+    "subagent_depth": 1
+  },
+  "permissions": [
+    {
+      "action": "shell",
+      "resource": "git push *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git tag *",
+      "effect": "ask"
+    }
+  ]
+}
+
