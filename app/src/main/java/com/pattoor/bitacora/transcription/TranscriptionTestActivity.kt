@@ -35,10 +35,12 @@ class TranscriptionTestActivity : AppCompatActivity() {
     private lateinit var availabilityText: TextView
     private lateinit var progress: ProgressBar
     private lateinit var runButton: Button
+    private lateinit var chooseButton: Button
     private lateinit var repository: RecordRepository
     private lateinit var assetStore: PrivateAssetStore
     private var selectedAudio: File? = null
     private var languageTag: String = "es-ES"
+    private var sourceRequestId = 0L
 
     private val providerValues = listOf(
         TranscriptionProvider.NATIVE_ANDROID,
@@ -50,9 +52,11 @@ class TranscriptionTestActivity : AppCompatActivity() {
         ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
         if (uri != null) {
+            val requestId = ++sourceRequestId
             lifecycleScope.launch {
                 runCatching { copyToPrivateCache(uri) }
                     .onSuccess { file ->
+                        if (requestId != sourceRequestId) return@onSuccess
                         selectedAudio = file
                         runButton.isEnabled = true
                         sourceText.text = getString(
@@ -63,6 +67,7 @@ class TranscriptionTestActivity : AppCompatActivity() {
                         resultText.text = getString(R.string.transcription_ready)
                     }
                     .onFailure { error ->
+                        if (requestId != sourceRequestId) return@onFailure
                         selectedAudio = null
                         runButton.isEnabled = false
                         resultText.text = formatFailure(error)
@@ -80,6 +85,7 @@ class TranscriptionTestActivity : AppCompatActivity() {
         resultText = findViewById(R.id.transcription_result)
         progress = findViewById(R.id.transcription_progress)
         runButton = findViewById(R.id.button_run_transcription)
+        chooseButton = findViewById(R.id.button_choose_audio)
         val database = BitacoraDatabase.create(this)
         assetStore = PrivateAssetStore(filesDir)
         repository = RecordRepository(database, assetStore)
@@ -88,7 +94,7 @@ class TranscriptionTestActivity : AppCompatActivity() {
             android.R.layout.simple_spinner_dropdown_item,
             providerValues.map(::providerLabel),
         )
-        findViewById<Button>(R.id.button_choose_audio).setOnClickListener {
+        chooseButton.setOnClickListener {
             openAudio.launch(arrayOf("audio/*", "application/octet-stream"))
         }
         runButton.isEnabled = false
@@ -104,13 +110,14 @@ class TranscriptionTestActivity : AppCompatActivity() {
         if (rawRecordId != null && recordId == null) {
             resultText.text = getString(R.string.transcription_record_not_found)
         } else if (recordId != null) {
-            lifecycleScope.launch { loadRecording(recordId) }
+            val requestId = ++sourceRequestId
+            lifecycleScope.launch { loadRecording(recordId, requestId) }
         } else {
             sourceText.text = getString(R.string.transcription_no_audio)
         }
     }
 
-    private suspend fun loadRecording(recordId: UUID) {
+    private suspend fun loadRecording(recordId: UUID, requestId: Long) {
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
                 val record = repository.getRecord(recordId)
@@ -141,6 +148,7 @@ class TranscriptionTestActivity : AppCompatActivity() {
                 RecordingSource(file = null, description = formatFailure(error))
             }
         }
+        if (requestId != sourceRequestId) return
         selectedAudio = loaded.file
         runButton.isEnabled = loaded.file != null
         sourceText.text = loaded.description
@@ -159,6 +167,7 @@ class TranscriptionTestActivity : AppCompatActivity() {
         }
         progress.visibility = View.VISIBLE
         runButton.isEnabled = false
+        chooseButton.isEnabled = false
         availabilityText.text = getString(R.string.transcription_checking)
         lifecycleScope.launch {
             try {
@@ -186,6 +195,7 @@ class TranscriptionTestActivity : AppCompatActivity() {
             } finally {
                 progress.visibility = View.GONE
                 runButton.isEnabled = selectedAudio?.isFile == true
+                chooseButton.isEnabled = true
             }
         }
     }
