@@ -2,7 +2,8 @@
 
 ## Milestone actual
 
-**M0 — implementación Android en `dev`; validación CI pendiente.**
+**M0 — implementación Android en `dev`; quality gates reproducibles validados
+en GitHub Actions; checklist físico pendiente.**
 
 ## Completado
 
@@ -20,11 +21,16 @@
   updater, UI y servicios multimedia presentes en `dev`.
 - Workflows preparados para ejecutar tests, lint, APK y release sólo en
   GitHub Actions, sin Docker ni toolchain local.
+- Permisos de micrófono comprobados explícitamente antes de crear los
+  grabadores y APIs de reconocimiento/foreground service protegidas por nivel
+  de API.
+- El run CI `51674229520` sobre `dev` (`7190577`) completó
+  `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctamente.
 
 ## Pendiente inmediato
 
-- Ejecutar `.github/workflows/ci.yml` en GitHub y corregir los fallos reales de
-  compilación/lint que reporte el runner.
+- Instalar el APK debug en Motorola E22 y Redmi Note 11 y ejecutar el checklist
+  físico sin confundirlo con las pruebas sintéticas.
 - Añadir/validar tests instrumentados y migraciones Room.
 - Ejecutar checklist físico en dispositivos reales y preparar release sólo con
   autorización.
@@ -35,11 +41,29 @@ No se ejecuta build local por decisión del proyecto. La validación reproducibl
 se hará únicamente mediante GitHub Actions; el host local no debe instalar
 JDK, Android SDK, Gradle ni Docker.
 
+Evidencia CI reproducible más reciente:
+
+- Commit: [`7190577`](https://github.com/pattoor/bitacora-plus/commit/7190577).
+- Run: [`51674229520`](https://github.com/pattoor/bitacora-plus/actions/runs/51674229520).
+- `testDebugUnitTest`: 58 tests, correcto.
+- `lintDebug`: 0 errores y 64 advertencias no bloqueantes.
+- `assembleDebug`: correcto.
+- Artefacto [`reports` / `17804092158`](https://github.com/pattoor/bitacora-plus/actions/runs/51674229520/artifacts/17804092158);
+  SHA-256 del ZIP: `ca7397e94f1ef9002e027aad18094fc4d3e8b6a251e033ec9713b4d738622994`.
+- APK `app/build/outputs/apk/debug/app-debug.apk`, 53 835 328 bytes;
+  SHA-256: `fb3a1e033998ac31632affe1780b2e42d5fa7b1a89dc08f7750f3d8f909b41ff`.
+
 ## Limitaciones conocidas
 
-- El APK, lint y tests completos aún no están validados por GitHub Actions.
 - No existe validación física de MediaProjection, micrófono, reconocimiento o
   hardware de gama baja.
+- El APK disponible es debug, no una release firmada ni una publicación.
+- Lint aún informa 64 advertencias; no se han convertido en errores ni se han
+  ocultado con un baseline.
+- El runner informó que no pudo strippear `libdatastore_shared_counter.so`,
+  `libjnidispatch.so` y `libvosk.so`; se empaquetaron sin strip.
+- No existen todavía tests instrumentados ejecutados en hardware ni evidencia
+  de migración Room/backup-restore en un dispositivo.
 - No se permite declarar v0.3.0 completado sin los gates descritos.
 
 ## Decisiones
@@ -49,6 +73,7 @@ documentación/release validada.
 
 ## Próxima acción
 
-Ejecutar el workflow CI en GitHub sobre `dev`, corregir sus resultados y
-actualizar este estado con evidencia real.
+Descargar el artefacto debug y ejecutar el checklist físico en dispositivos
+reales; mantener pendiente la release hasta resolver esos resultados y obtener
+autorización.
 

@@ -49,6 +49,21 @@ secretos.
 La release incluye APK firmado, checksum SHA-256, manifest, changelog y
 reporte de tests. Sólo `workflow_dispatch` puede publicar.
 
+## Evidencia CI actual en `dev`
+
+El commit `7190577` fue validado por el run
+[`51674229520`](https://github.com/pattoor/bitacora-plus/actions/runs/51674229520):
+`testDebugUnitTest` (58 tests), `lintDebug` (0 errores) y `assembleDebug`
+terminaron correctamente. El artefacto [`reports`
+`17804092158`](https://github.com/pattoor/bitacora-plus/actions/runs/51674229520/artifacts/17804092158)
+contiene el APK y los reportes. Su ZIP tiene SHA-256
+`ca7397e94f1ef9002e027aad18094fc4d3e8b6a251e033ec9713b4d738622994`; el APK
+debug tiene SHA-256
+`fb3a1e033998ac31632affe1780b2e42d5fa7b1a89dc08f7750f3d8f909b41ff`.
+El lint mantiene 64 advertencias no bloqueantes y el runner empaquetó sin
+strip las bibliotecas nativas de DataStore/JNA/Vosk. Esta evidencia no sustituye
+el checklist físico ni valida una release firmada.
+
 ## Checklist físico pendiente
 
 - Android 10+; Motorola E22 y Redmi Note 11.
