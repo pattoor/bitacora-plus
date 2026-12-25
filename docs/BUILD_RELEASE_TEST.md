@@ -70,13 +70,20 @@ GitHub Actions descarga sus artifacts como ZIP por diseño. Para entregar un
 APK directamente se usa el workflow manual
 `.github/workflows/debug-release.yml`, limitado a `dev`, que publica una
 pre-release y adjunta `app-debug.apk` junto con su checksum. La pre-release
-actual es [`debug-v0.3.0-ci-1`](https://github.com/pattoor/bitacora-plus/releases/tag/debug-v0.3.0-ci-1);
+anterior es [`debug-v0.3.0-ci-1`](https://github.com/pattoor/bitacora-plus/releases/tag/debug-v0.3.0-ci-1);
 el APK se descarga directamente desde
 [esta URL](https://github.com/pattoor/bitacora-plus/releases/download/debug-v0.3.0-ci-1/app-debug.apk)
 y tiene SHA-256
 `fb1774c197d124e15e38f58f829da82f8845686d63f0a7dc9514ebc0029195e2`.
 La pre-release es debug, no está firmada con el keystore de producción y no
 sustituye la validación física.
+
+APK debug más reciente para las pruebas de overlay, tema, audio y STT:
+[`app-debug.apk`](https://github.com/pattoor/bitacora-plus/releases/download/debug-v0.3.0-ci-51691070685/app-debug.apk),
+generado por el [run `51691070685`](https://github.com/pattoor/bitacora-plus/actions/runs/51691070685)
+desde `09d17d3`. SHA-256 informado por GitHub:
+`508ef056a518869efcded6c645e37a7da621fb91faf97a74b01ade6017df0c02`.
+La validación física de esta versión sigue pendiente.
 
 El workflow publica el nombre de proyecto **Bitácora Multimedia — APK de
 prueba** y sólo acepta ejecuciones manuales desde `dev`. El APK de una nueva

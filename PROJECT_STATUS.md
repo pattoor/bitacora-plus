@@ -2,9 +2,8 @@
 
 ## Milestone actual
 
-**M0 — implementación Android en `dev`; quality gates reproducibles validados
-en GitHub Actions para la base anterior; nuevas funciones en validación CI y
-checklist físico pendiente.**
+**M0 — implementación Android en `dev`; quality gates CI aprobados para
+`09d17d3`; checklist físico de las nuevas funciones pendiente.**
 
 ## Completado
 
@@ -38,13 +37,14 @@ checklist físico pendiente.**
 
 - Instalar el APK debug en Motorola E22 y Redmi Note 11 y ejecutar el checklist
   físico sin confundirlo con las pruebas sintéticas.
-- Ejecutar el CI del cambio de interfaz/audio/STT y publicar un APK debug nuevo
-  antes de probarlo en los dispositivos.
-- El run `51688154099` del commit `7bd63ac` falló en compilación Kotlin:
-  `ViewConfiguration.get` recibió el botón en lugar del contexto del servicio.
-  La corrección está en el árbol local, pendiente de commit y validación CI.
-  También hay cambios locales para respetar la cancelación de corutinas en la
-  pantalla de diagnóstico. No existe aún un APK nuevo validado.
+- Probar en dispositivos el APK debug nuevo con los cambios de interfaz,
+  audio y transcripción.
+- El run `51688154099` del commit `7bd63ac` falló en compilación Kotlin por
+  el contexto de `ViewConfiguration.get`. La corrección `09d17d3` pasó
+  [CI `51691049621`](https://github.com/pattoor/bitacora-plus/actions/runs/51691049621)
+  y el workflow de APK debug
+  [`51691070685`](https://github.com/pattoor/bitacora-plus/actions/runs/51691070685).
+  El APK nuevo está disponible para QA físico, aún pendiente.
 - Añadir/validar tests instrumentados y migraciones Room.
 - Ejecutar checklist físico en dispositivos reales y preparar release sólo con
   autorización.
@@ -73,8 +73,10 @@ Evidencia CI reproducible más reciente:
 - Descarga directa:
   [`app-debug.apk`](https://github.com/pattoor/bitacora-plus/releases/download/debug-v0.3.0-ci-1/app-debug.apk);
   SHA-256: `fb1774c197d124e15e38f58f829da82f8845686d63f0a7dc9514ebc0029195e2`.
-- Ese APK corresponde a la base anterior; el APK con los cambios de overlay,
-  tema, audio y diagnóstico se publicará sólo después de su CI exitoso.
+- APK nuevo del commit `09d17d3`:
+  [`app-debug.apk`](https://github.com/pattoor/bitacora-plus/releases/download/debug-v0.3.0-ci-51691070685/app-debug.apk);
+  SHA-256 informado por GitHub:
+  `508ef056a518869efcded6c645e37a7da621fb91faf97a74b01ade6017df0c02`.
 
 ## Limitaciones conocidas
 
@@ -103,7 +105,7 @@ documentación/release validada.
 
 ## Próxima acción
 
-Ejecutar el CI del cambio actual, publicar su APK debug directo y después
-ejecutar el checklist físico en dispositivos reales; mantener pendiente la
-release de producción hasta resolver esos resultados y obtener autorización.
+Ejecutar el checklist físico del APK nuevo en dispositivos reales y registrar
+los resultados; mantener pendiente la release de producción hasta resolverlos
+y obtener autorización.
 
