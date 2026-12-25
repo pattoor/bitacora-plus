@@ -54,24 +54,25 @@ class TranscriptionTestActivity : AppCompatActivity() {
         if (uri != null) {
             val requestId = ++sourceRequestId
             lifecycleScope.launch {
-                runCatching { copyToPrivateCache(uri) }
-                    .onSuccess { file ->
-                        if (requestId != sourceRequestId) return@onSuccess
-                        selectedAudio = file
-                        runButton.isEnabled = true
-                        sourceText.text = getString(
-                            R.string.transcription_source_external,
-                            file.name,
-                        )
-                        availabilityText.text = ""
-                        resultText.text = getString(R.string.transcription_ready)
-                    }
-                    .onFailure { error ->
-                        if (requestId != sourceRequestId) return@onFailure
-                        selectedAudio = null
-                        runButton.isEnabled = false
-                        resultText.text = formatFailure(error)
-                    }
+                try {
+                    val file = copyToPrivateCache(uri)
+                    if (requestId != sourceRequestId) return@launch
+                    selectedAudio = file
+                    runButton.isEnabled = true
+                    sourceText.text = getString(
+                        R.string.transcription_source_external,
+                        file.name,
+                    )
+                    availabilityText.text = ""
+                    resultText.text = getString(R.string.transcription_ready)
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
+                } catch (error: Throwable) {
+                    if (requestId != sourceRequestId) return@launch
+                    selectedAudio = null
+                    runButton.isEnabled = false
+                    resultText.text = formatFailure(error)
+                }
             }
         }
     }
@@ -119,15 +120,15 @@ class TranscriptionTestActivity : AppCompatActivity() {
 
     private suspend fun loadRecording(recordId: UUID, requestId: Long) {
         val loaded = withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val record = repository.getRecord(recordId)
-                    ?: return@runCatching RecordingSource(
+                    ?: return@withContext RecordingSource(
                         file = null,
                         description = getString(R.string.transcription_record_not_found),
                     )
                 val asset = repository.getAssets(recordId).firstOrNull {
                     it.type == AssetType.AUDIO || it.type == AssetType.VOICE_NOTE
-                } ?: return@runCatching RecordingSource(
+                } ?: return@withContext RecordingSource(
                     file = null,
                     description = recordingDescription(record, null, null),
                 )
@@ -144,7 +145,9 @@ class TranscriptionTestActivity : AppCompatActivity() {
                         description = recordingDescription(record, asset.mimeType, state),
                     )
                 }
-            }.getOrElse { error ->
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Throwable) {
                 RecordingSource(file = null, description = formatFailure(error))
             }
         }
@@ -189,6 +192,8 @@ class TranscriptionTestActivity : AppCompatActivity() {
                     },
                     onFailure = { formatFailure(it) },
                 )
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 availabilityText.text = getString(R.string.transcription_provider_error)
                 resultText.text = formatFailure(error)

@@ -144,8 +144,8 @@ class OverlayService : Service() {
                         val deltaX = event.rawX - downRawX
                         val deltaY = event.rawY - downRawY
                         if (!dragging &&
-                            (abs(deltaX) > ViewConfiguration.get(this).scaledTouchSlop ||
-                                abs(deltaY) > ViewConfiguration.get(this).scaledTouchSlop)
+                            (abs(deltaX) > ViewConfiguration.get(this@OverlayService).scaledTouchSlop ||
+                                abs(deltaY) > ViewConfiguration.get(this@OverlayService).scaledTouchSlop)
                         ) {
                             dragging = true
                             cancelPendingCaptureStart()

@@ -40,6 +40,11 @@ checklist físico pendiente.**
   físico sin confundirlo con las pruebas sintéticas.
 - Ejecutar el CI del cambio de interfaz/audio/STT y publicar un APK debug nuevo
   antes de probarlo en los dispositivos.
+- El run `51688154099` del commit `7bd63ac` falló en compilación Kotlin:
+  `ViewConfiguration.get` recibió el botón en lugar del contexto del servicio.
+  La corrección está en el árbol local, pendiente de commit y validación CI.
+  También hay cambios locales para respetar la cancelación de corutinas en la
+  pantalla de diagnóstico. No existe aún un APK nuevo validado.
 - Añadir/validar tests instrumentados y migraciones Room.
 - Ejecutar checklist físico en dispositivos reales y preparar release sólo con
   autorización.
