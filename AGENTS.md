@@ -70,8 +70,14 @@ La configuración del proyecto vive en `.opencode/`. El agente primario es
 4. Corregir la causa raíz, actualizar documentación y `PROJECT_STATUS.md`.
 5. Usar commits convencionales (`feat:`, `fix:`, `test:`, `docs:`, `build:`,
    `refactor:`, `ci:`), uno por unidad validada.
-6. No hacer `push`, merge, tag ni publicación sin autorización y sin QA físico
-   pendiente resuelto.
+6. Se permite hacer `push` a `dev` y publicar una pre-release con APK debug
+   para pruebas con autorización, aunque el QA físico esté pendiente; el APK
+   debe superar sus quality gates CI y señalar esa limitación. Los tags debug
+   necesarios para esa pre-release están permitidos.
+7. No hacer merge a `main`, publicar una release de producción ni declarar
+   hitos validados hasta completar y documentar el QA físico; las acciones de
+   release y merge requieren además autorización explícita. Otros tags y
+   publicaciones siguen requiriendo autorización y QA físico resuelto.
 
 ## Calidad y límites
 
